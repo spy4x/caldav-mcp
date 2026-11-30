@@ -214,6 +214,7 @@ docker exec <container> caldav-mcp grants revoke <grantId>
 `list` prints each grant's id, the client's host, when you approved it and when it ends. `revoke`
 signs that one connector out at once and keeps every other one signed in; it works while the
 server runs. From a checkout, `deno task grants list` does the same, reading `OAUTH_KV_PATH`.
+A client's own sign-out works too: it posts its token to `/revoke`, which ends that token at once.
 
 A connector approved before version 1.3.0 has no grant record until it next refreshes its token,
 which it does the first time it is used after its 15-minute access token runs out. If you need to
