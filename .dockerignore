@@ -5,9 +5,9 @@
 .gitignore
 media/
 docs/
-# Local build outputs (deno task compile, the release pipeline's image.tar)
+# Build outputs: deno task compile, and the pipeline's image-amd64.tar and image-arm64.tar
 caldav-mcp
-image.tar
+image*.tar
 # Editor and agent leftovers
 .claude/
 .vscode/
