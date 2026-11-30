@@ -3,7 +3,7 @@
 import { assert, assertEquals, assertMatch } from 'std/assert/mod.ts'
 import { UUID_V7_PATTERN } from '@spy4x/platform/universal/uuid'
 import type { EngineOptions } from '../caldav/query.ts'
-import { McpHandler } from '../mcp.ts'
+import { createMcpServer, type JsonRpcResponse } from '@spy4x/server/mcp'
 import { registerAllTools, type ToolMode } from './index.ts'
 import { ORIGIN } from '../caldav/testing/fake_caldav.ts'
 import {
@@ -28,8 +28,10 @@ const url = (path: string) => `${ORIGIN}${path}`
 
 function server(mode: ToolMode = 'all', engineOptions: EngineOptions = {}) {
   const { fake, engine } = setup(engineOptions)
-  const mcp = new McpHandler({ name: 'test', version: '0.0.0' })
-  registerAllTools(mcp, engine, mode)
+  const server = createMcpServer({ name: 'test', version: '0.0.0' })
+  registerAllTools(server, engine, mode)
+  // One request in, its one answer out: these tests send no batch and no notification.
+  const mcp = { handleRequest: async (req: unknown) => await server.handle(req) as JsonRpcResponse }
   const call = async (name: string, args: Record<string, unknown>) => {
     const response = await mcp.handleRequest({
       jsonrpc: '2.0',
@@ -278,7 +280,7 @@ Deno.test('the schemas of the four write tools describe alarms', async () => {
   }
 })
 
-async function listedNames(mcp: McpHandler): Promise<string[]> {
+async function listedNames(mcp: ReturnType<typeof server>['mcp']): Promise<string[]> {
   const listed = await mcp.handleRequest({ jsonrpc: '2.0', id: 1, method: 'tools/list' })
   return (listed!.result as { tools: { name: string }[] }).tools.map((t) => t.name).sort()
 }

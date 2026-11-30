@@ -5,7 +5,7 @@
 **Let your AI assistant read and manage your calendar and tasks on your own CalDAV server.**
 
 [![CI](https://ci.antonshubin.com/api/badges/6/status.svg)](https://ci.antonshubin.com/repos/6)
-[![MCP protocol](https://img.shields.io/badge/MCP-2025--06--18-blue)](https://modelcontextprotocol.io/specification/2025-06-18)
+[![MCP protocol](https://img.shields.io/badge/MCP-2026--07--28-blue)](https://modelcontextprotocol.io/specification/2026-07-28)
 [![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
 [Tools and examples](https://github.com/spy4x/caldav-mcp/blob/main/docs/features.md) · [MCP clients](https://github.com/spy4x/caldav-mcp/blob/main/docs/clients.md) ·
