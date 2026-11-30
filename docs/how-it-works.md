@@ -1,33 +1,14 @@
 # How it works
 
-Why caldav-mcp exists, how it compares with `dav-mcp`, and how the code is laid out.
+How caldav-mcp is built and how the code is laid out. What it does for you is in the README, under "Why caldav-mcp".
 
-## Why caldav-mcp?
+## What it runs on
 
-Existing CalDAV MCP servers (like `dav-mcp`) ship as npm packages that depend on `tsdav` — a library with unfixed bugs:
+caldav-mcp is written on Deno and talks CalDAV through `@spy4x/caldav`, the CalDAV client in the shared `@spy4x/*` libraries. It runs in one of three ways:
 
-| Bug | Symptom |
-|-----|---------|
-| Wrong method names | `client.createTodo()` doesn't exist in tsdav → runtime crash |
-| Broken VTODO filtering | Defaults to VEVENT only, tasks are invisible |
-| Cross-calendar search | Not supported — must query each calendar manually |
-| npm + npx overhead | `npx` resolves packages at start, and fixes are patched in with `sed` |
-
-**caldav-mcp** is a from-scratch implementation that fixes all of this. No wrappers, no workarounds.
-
-## Comparison
-
-| | `dav-mcp` (npm) | **caldav-mcp** |
-|---|---|---|
-| **Runtime** | Node.js + npx | **Static binary (Deno)** |
-| **Dependencies at run time** | tsdav, mcpo, npx, `node_modules` | **One compiled file: no `npx`, no `node_modules`** |
-| **VTODO support** | ❌ Broken (patched with sed) | **✅ First-class** |
-| **VEVENT support** | ⚠️ Partial | **✅ Full CRUD** |
-| **Cross-calendar search** | ❌ No | **✅ One query = all calendars** |
-| **Summarization** | ❌ Raw iCal | **✅ byStatus/byPriority/overdue** |
-| **Task relationships** | ❌ No | **✅ RELATED-TO (parent/child/sibling)** |
-| **HTTP transport** | Via mcpo proxy | **✅ Native JSON-RPC over POST** |
-| **License** | GPL-3.0 | **MIT** |
+- `deno run jsr:@spy4x/caldav-mcp@<version>`: no `npx` and no `node_modules`; Deno downloads the pinned packages on the first run and caches them.
+- A single executable built with `deno compile` (`deno task compile`), which needs no Deno on the host.
+- The Docker image `antonshubin/caldav-mcp`, which holds that executable.
 
 ## Architecture
 
@@ -65,4 +46,4 @@ caldav-mcp/
 
 ## Why Deno?
 
-Deno runs TypeScript as it is, has `fetch()` and Web Crypto built in, takes its standard library from JSR (`@std/*`), and `deno compile` turns the server into one executable. Recent Node versions do much of this too; Deno is the runtime the shared `@spy4x/*` libraries are built and tested on.
+Deno runs TypeScript as it is, has `fetch()` and Web Crypto built in, comes with a standard library, and `deno compile` turns the server into one executable. Recent Node versions do much of this too; the shared `@spy4x/*` libraries this server is built on are published to JSR, Deno's registry.
