@@ -112,6 +112,25 @@ function endAfterStart<T>(
   )
 }
 
+/**
+ * Refuse a task that starts after it is due. A whole-day due date lasts to the end of that day,
+ * so a start on the due day is fine. A value whose instant cannot be resolved is not compared.
+ */
+function startNotAfterDue<T>(
+  start: IcalDateValue | null | undefined,
+  due: IcalDateValue | null | undefined,
+  zone: string,
+): EngineResult<T> | undefined {
+  const from = start && startInstant(start, zone)
+  const to = due && dueInstant(due, zone)
+  if (!from || !to) return undefined
+  if (due!.kind === IcalDateKind.Date ? from < to : from <= to) return undefined
+  return fail(
+    'InvalidArgument',
+    `start (${formatIcalDate(start!)}) must not be after due (${formatIcalDate(due!)})`,
+  )
+}
+
 function isOpen(todo: Todo): boolean {
   return todo.status !== TodoStatus.Completed && todo.status !== TodoStatus.Cancelled &&
     todo.completed === undefined
@@ -304,6 +323,12 @@ export class QueryEngine {
     const id = uid ?? this.#uid()
     const fields = this.#todoPatch(change, undefined)
     if (change.status !== undefined) fields.status = change.status
+    const refused = startNotAfterDue<WriteResult & { uid: string }>(
+      fields.start,
+      fields.due,
+      this.#zone,
+    )
+    if (refused) return refused
     const made = newTodo(fields, { uid: id, now: this.#now(), prodid: PRODID })
     if (!made.success) return icalFail(made)
     const created = await this.#client.createObject(
@@ -343,6 +368,9 @@ export class QueryEngine {
       }
       const patched = patchTodo(root, patch, { now })
       if (!patched.success) return icalFail(patched)
+      const after = readTodo(root)
+      const refused = startNotAfterDue<boolean>(after?.start, after?.due, this.#zone)
+      if (refused) return refused
       if (status === TodoStatus.Completed && !wasCompleted) {
         const done = completeTodo(root, { now })
         if (!done.success) return fail('Refused', done.error.message)
