@@ -7,17 +7,14 @@
     "jsr:@iuioiua/redis@1.1.10": "1.1.10",
     "jsr:@libs/qrcode@3.1.0": "3.1.0",
     "jsr:@simplewebauthn/server@14.0.3": "14.0.3",
-    "jsr:@spy4x/caldav@1.103.0": "1.103.0",
+    "jsr:@spy4x/caldav@1.133.1": "1.133.1",
     "jsr:@spy4x/email@^1.133.1": "1.133.1",
     "jsr:@spy4x/net@1.133.1": "1.133.1",
-    "jsr:@spy4x/net@^1.103.0": "1.133.1",
     "jsr:@spy4x/net@^1.133.1": "1.133.1",
     "jsr:@spy4x/platform@1.133.1": "1.133.1",
-    "jsr:@spy4x/platform@^1.103.0": "1.133.1",
     "jsr:@spy4x/platform@^1.133.1": "1.133.1",
     "jsr:@spy4x/server@1.133.1": "1.133.1",
     "jsr:@spy4x/time@1.133.1": "1.133.1",
-    "jsr:@spy4x/time@^1.103.0": "1.133.1",
     "jsr:@spy4x/time@^1.133.1": "1.133.1",
     "jsr:@spy4x/validation@^1.133.1": "1.133.1",
     "jsr:@std/assert@1.0.19": "1.0.19",
@@ -89,12 +86,12 @@
         "npm:reflect-metadata"
       ]
     },
-    "@spy4x/caldav@1.103.0": {
-      "integrity": "957bd6fcdc0103384768ecf986275accd951d5ea59c936d38e94686b89c4c436",
+    "@spy4x/caldav@1.133.1": {
+      "integrity": "dbc46b453650f20cee78b76b01769c31ccfac90483048e5894d1df6c65b28886",
       "dependencies": [
-        "jsr:@spy4x/net@^1.103.0",
-        "jsr:@spy4x/platform@^1.103.0",
-        "jsr:@spy4x/time@^1.103.0",
+        "jsr:@spy4x/net@^1.133.1",
+        "jsr:@spy4x/platform@^1.133.1",
+        "jsr:@spy4x/time@^1.133.1",
         "jsr:@std/encoding"
       ]
     },
@@ -481,7 +478,7 @@
   "workspace": {
     "dependencies": [
       "jsr:@hono/hono@4.13.8",
-      "jsr:@spy4x/caldav@1.103.0",
+      "jsr:@spy4x/caldav@1.133.1",
       "jsr:@spy4x/net@1.133.1",
       "jsr:@spy4x/platform@1.133.1",
       "jsr:@spy4x/server@1.133.1",
