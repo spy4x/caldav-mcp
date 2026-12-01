@@ -168,6 +168,7 @@ Deno.test('a delete with a stale etag is a Conflict and keeps the task', async (
   const { engine, fake } = setup()
   const result = await engine.deleteObject(url(TASKS_ORG_PATH), '"stale"', 'VTODO')
   assertEquals(result.error?.code, 'Conflict')
+  assertEquals(result.error?.message.match(/changed/g)?.length, 1, result.error?.message)
   assert(fake.objects.has(TASKS_ORG_PATH))
 })
 

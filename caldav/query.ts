@@ -267,7 +267,10 @@ export class QueryEngine {
     if (!read.success) return read
     const { object, root } = read.output
     if (object.etag !== null && object.etag !== etag) {
-      return fail('Conflict', `the etag ${etag} is not the current one. ${CONFLICT_HINT}`)
+      return fail(
+        'Conflict',
+        `it changed since it was read (etag ${etag} is stale): ${CONFLICT_HINT}`,
+      )
     }
     const edited = edit(root)
     if (!edited.success) return edited
