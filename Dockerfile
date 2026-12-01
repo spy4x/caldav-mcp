@@ -14,7 +14,7 @@ COPY . .
 # `docker build` gives the host's, `--platform` or kaniko's `--custom-platform` another.
 # The permissions are the narrow ones docs/self-hosting.md teaches, compiled into the binary.
 # --allow-net stays open: the CalDAV host is known only when the container runs. --allow-env lists
-# exactly the settings the code reads (env_test.ts checks it). --allow-read/--allow-write=/data:
+# exactly the settings the code reads (docs_test.ts checks it). --allow-read/--allow-write=/data:
 # the OAuth store's Deno KV file and its journal; an OAUTH_KV_PATH outside /data is refused.
 # --unstable-kv: the OAuth store is Deno KV.
 # --frozen: the build fails when deno.lock does not match deno.jsonc, instead of resolving afresh.

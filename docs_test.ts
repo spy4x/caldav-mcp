@@ -13,9 +13,12 @@ const SOURCE_DIRS = ['', 'caldav/', 'tools/']
 /** Every copy of the list; each file must hold at least one. */
 const LIST_FILES = ['README.md', 'docs/clients.md', 'docs/self-hosting.md', 'Dockerfile']
 
-/** A literal env name passed to any of the env readers the code uses, as first or second argument. */
+/**
+ * A literal env name, in any quote style, passed to any of the env readers the code uses, as first
+ * or second argument.
+ */
 const ENV_READ =
-  /\b(?:env\.get|readEnvVar|readOptionalEnvVar|optional)\(\s*(?:\w+\s*,\s*)?'([A-Z][A-Z0-9_]*)'/g
+  /\b(?:env\.get|readEnvVar|readOptionalEnvVar|optional)\(\s*(?:\w+\s*,\s*)?['"`]([A-Z][A-Z0-9_]*)['"`]/g
 
 const ALLOW_ENV = /--allow-env=([A-Z0-9_,]+)/g
 
