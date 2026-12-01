@@ -101,6 +101,16 @@ export function nullableStringList(args: Args, name: string): string[] | null | 
   return value as string[]
 }
 
+/**
+ * Tags as {@link nullableStringList} reads them, each trimmed and without one leading `#`, empty
+ * ones dropped: `"  spaced  "` and `"#hash"` become `spaced` and `hash`, not new tags beside them.
+ */
+export function nullableTags(args: Args, name: string): string[] | null | undefined {
+  const list = nullableStringList(args, name)
+  if (!list) return list
+  return list.map((tag) => tag.trim().replace(/^#/, '').trim()).filter((tag) => tag !== '')
+}
+
 export function nullableDate(args: Args, name: string): IcalDateValue | null | undefined {
   const value = args[name]
   if (value === undefined || value === null) return value
