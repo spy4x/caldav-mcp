@@ -2,7 +2,8 @@
 
 import { AlarmRelated } from '@spy4x/time/ical-tasks'
 import { READ_ONLY, type ToolRegistry } from './index.ts'
-import { DEFAULT_LIMIT, MAX_LIMIT, type QueryEngine, type TodoChange } from '../caldav/query.ts'
+import { DEFAULT_LIMIT, MAX_LIMIT, type QueryEngine } from '../caldav/query.ts'
+import type { TodoChange } from '../caldav/types.ts'
 import {
   alarmsSchema,
   type Args,
