@@ -19,7 +19,7 @@ import { setup as caldavSetup } from './caldav/testing/fixtures.ts'
 import { createCalDavClient } from '@spy4x/caldav'
 import { createEnvReader } from '@spy4x/server/config/env'
 import { createMcpServer, type JsonRpcResponse } from '@spy4x/server/mcp'
-import { assert, assertEquals, assertMatch, assertThrows } from 'std/assert/mod.ts'
+import { assert, assertEquals, assertMatch, assertThrows } from '@std/assert'
 
 const TOKEN = 'test-token-123'
 
