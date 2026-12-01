@@ -368,9 +368,13 @@ export class QueryEngine {
       }
       const patched = patchTodo(root, patch, { now })
       if (!patched.success) return icalFail(patched)
-      const after = readTodo(root)
-      const refused = startNotAfterDue<boolean>(after?.start, after?.due, this.#zone)
-      if (refused) return refused
+      // Only a call that sets a date is checked, so a task another client saved with its start
+      // after its due date can still be renamed or completed.
+      if (change.start !== undefined || change.due !== undefined) {
+        const after = readTodo(root)
+        const refused = startNotAfterDue<boolean>(after?.start, after?.due, this.#zone)
+        if (refused) return refused
+      }
       if (status === TodoStatus.Completed && !wasCompleted) {
         const done = completeTodo(root, { now })
         if (!done.success) return fail('Refused', done.error.message)

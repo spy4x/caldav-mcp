@@ -108,7 +108,8 @@ export function nullableStringList(args: Args, name: string): string[] | null | 
 export function nullableTags(args: Args, name: string): string[] | null | undefined {
   const list = nullableStringList(args, name)
   if (!list) return list
-  return list.map((tag) => tag.trim().replace(/^#/, '').trim()).filter((tag) => tag !== '')
+  const tags = list.map((tag) => tag.trim().replace(/^#/, '').trim()).filter((tag) => tag !== '')
+  return [...new Set(tags)]
 }
 
 export function nullableDate(args: Args, name: string): IcalDateValue | null | undefined {
