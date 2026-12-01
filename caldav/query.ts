@@ -157,8 +157,10 @@ export class QueryEngine {
   async queryTodos(query: TodoQuery): Promise<EngineResult<TodoQueryResult>> {
     const targets = await this.#access.targets(query.calendarUrl, 'VTODO')
     if (!targets.success) return targets
+    // A closed task (COMPLETED or CANCELLED) can carry a COMPLETED date, which the server-side
+    // "open only" filter drops, so asking for either status lists closed tasks too.
     const includeCompleted = query.includeCompleted === true ||
-      query.status === TodoStatus.Completed
+      query.status === TodoStatus.Completed || query.status === TodoStatus.Cancelled
     const gathered = await this.#access.gather(
       targets.output,
       'VTODO',
