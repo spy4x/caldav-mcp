@@ -665,7 +665,8 @@ Deno.test('a priority of 0 is refused, as the 1 to 9 description says', async ()
 })
 
 Deno.test('query_events and query_todos take calendarUrls, and refuse a string there', async () => {
-  const { call } = server()
+  const { fake, call } = server()
+  addSubscription(fake)
   const events = await call('query_events', { calendarUrls: [url(EVENTS), url(TASKS)] })
   assertEquals(events.isError, false)
   assertEquals(events.body['total'], 1)

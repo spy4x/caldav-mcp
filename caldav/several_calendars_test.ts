@@ -16,7 +16,9 @@ import { HOME, ORIGIN } from './testing/fake_caldav.ts'
 const url = (path: string) => `${ORIGIN}${path}`
 
 Deno.test('calendarUrls reads only the calendars it names', async () => {
-  const { engine } = setup()
+  const { fake, engine } = setup()
+  // A second calendar with events, so a filter that reads everything is caught.
+  addSubscription(fake)
   const events = await engine.queryEvents({ calendarUrls: [url(EVENTS)] })
   assertEquals(events.success, true)
   if (!events.success) return
