@@ -29,13 +29,13 @@ Every release is published to Docker Hub as `antonshubin/caldav-mcp`, tagged wit
 only. `docker build .` builds for the machine it runs on.
 
 ```bash
-docker pull antonshubin/caldav-mcp:3.0.1
+docker pull antonshubin/caldav-mcp:3.1.0
 ```
 
 ```yaml
 services:
   caldav-mcp:
-    image: antonshubin/caldav-mcp:3.0.1
+    image: antonshubin/caldav-mcp:3.1.0
     container_name: caldav-mcp
     restart: unless-stopped
     environment:
