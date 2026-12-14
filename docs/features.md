@@ -7,8 +7,8 @@ Every tool caldav-mcp offers, what its answers look like, and example calls. Bac
 
 | Tool | What it does | Why AI loves it | Annotations |
 |------|-------------|-----------------|-------------|
-| `query_todos` | Search tasks across ALL calendars | **`calendarUrl` is optional** — one call, all data; `calendarUrls` reads a chosen few in one call | read-only, `outputSchema` |
-| `query_events` | Search events across ALL calendars | Same — cross-calendar by default | read-only, `outputSchema` |
+| `query_todos` | Search tasks across ALL calendars | **`calendarUrl` is optional** — one call, all data; `calendarUrls` reads a chosen few in one call (left out or `null`: all calendars) | read-only, `outputSchema` |
+| `query_events` | Search events across ALL calendars | **`calendarUrl` is optional** — one call, all data; `calendarUrls` reads a chosen few in one call (left out or `null`: all calendars) | read-only, `outputSchema` |
 | `list_calendars` | List all calendars + component types, subscriptions marked | Auto-discovers structure | read-only, `outputSchema` |
 | `get_todo` / `get_event` | Single item by URL | Read-back for verification | read-only |
 | `create_todo` / `create_event` | Create a task or an event | Returns its url, uid and etag | not idempotent |

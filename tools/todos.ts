@@ -150,8 +150,10 @@ export function registerTodoTools(mcp: ToolRegistry, engine: QueryEngine): void 
           calendarUrl: { type: 'string', description: 'Only this calendar (from list_calendars)' },
           calendarUrls: {
             ...STRINGS,
+            type: ['array', 'null'],
             description: 'Only these calendars (from list_calendars), in one call; any that ' +
-              'cannot hold tasks are skipped. Exclusive with calendarUrl',
+              'cannot hold tasks are skipped. Exclusive with calendarUrl. Leave it out or pass ' +
+              'null to read every calendar (slower); an empty list is refused',
           },
           status: {
             type: 'string',

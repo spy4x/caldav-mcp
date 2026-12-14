@@ -675,3 +675,23 @@ Deno.test('query_events and query_todos take calendarUrls, and refuse a string t
   assert((todos.body['total'] as number) > 0)
   assertEquals((await call('query_todos', { calendarUrls: url(TASKS) })).isError, true)
 })
+
+Deno.test('calendarUrls null reads every calendar, as its description says', async () => {
+  const { mcp, call } = server()
+  const listed = await mcp.handleRequest({ jsonrpc: '2.0', id: 1, method: 'tools/list' })
+  const tools = (listed!.result as {
+    tools: {
+      name: string
+      inputSchema: { properties: Record<string, { description: string; type: unknown }> }
+    }[]
+  }).tools
+  for (const name of ['query_events', 'query_todos']) {
+    const schema = tools.find((t) => t.name === name)!.inputSchema.properties['calendarUrls']!
+    assertEquals(schema.type, ['array', 'null'], name)
+    assert(/leave it out or pass null to read every calendar/i.test(schema.description), name)
+    const all = await call(name, {})
+    const withNull = await call(name, { calendarUrls: null })
+    assertEquals(withNull.isError, false, name)
+    assertEquals(withNull.body, all.body, name)
+  }
+})
