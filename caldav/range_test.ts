@@ -109,3 +109,53 @@ Deno.test('an EXDATE that cannot be read or matches no instance removes nothing'
 Deno.test('an event repeating by RDATE is kept, since RDATE dates are not read', () => {
   assertEquals(inOctober(['DTSTART:20260901T090000Z', 'RDATE:20261012T090000Z']), true)
 })
+
+/** A range from `start` to `end`, both instants. */
+const between = (start: string, end: string): TimeRange => ({
+  start: new Date(start),
+  end: new Date(end),
+})
+
+Deno.test('a whole-day series is in on a day longer than its first one', () => {
+  const daily = (start: string) => calendar([`DTSTART;VALUE=DATE:${start}`, 'RRULE:FREQ=DAILY'])
+  // 29 March 2026 is 23 hours long in Berlin; 1 April lasts until 22:00Z, past 21:30Z.
+  const spring = between('2026-04-01T21:30:00Z', '2026-04-01T21:45:00Z')
+  assertEquals(eventInRange(daily('20260329'), spring, 'Europe/Berlin'), true)
+  // 25 October 2026 is 25 hours long in Berlin: it lasts until 23:00Z, past 22:30Z.
+  const fall = between('2026-10-25T22:30:00Z', '2026-10-25T22:45:00Z')
+  assertEquals(eventInRange(daily('20261020'), fall, 'Europe/Berlin'), true)
+})
+
+Deno.test('a zoned series ends at its wall-clock DTEND when the clocks change', () => {
+  const nightly = (start: string, end: string) =>
+    calendar([
+      `DTSTART;TZID=Europe/Berlin:${start}`,
+      `DTEND;TZID=Europe/Berlin:${end}`,
+      'RRULE:FREQ=DAILY',
+    ])
+  // The first night (22:00 to 04:00) loses an hour to the spring change; the night of 30 March
+  // keeps all six and lasts until 04:00 local (02:00Z) on 31 March.
+  const spring = between('2026-03-31T01:30:00Z', '2026-03-31T01:45:00Z')
+  const fromSpring = nightly('20260328T220000', '20260329T040000')
+  assertEquals(eventInRange(fromSpring, spring, 'Europe/Berlin'), true)
+  // The night of 24 October (22:00 to 03:00) gains an hour and lasts until 02:00Z on 25 October.
+  const fall = between('2026-10-25T01:30:00Z', '2026-10-25T01:45:00Z')
+  const fromFall = nightly('20261020T220000', '20261021T030000')
+  assertEquals(eventInRange(fromFall, fall, 'Europe/Berlin'), true)
+})
+
+Deno.test('a repeating instance that ends at the range start is out across a clock change', () => {
+  // The last day, 25 October, ends at local midnight (23:00Z), not 24 hours after it starts.
+  const days = calendar(['DTSTART;VALUE=DATE:20261020', 'RRULE:FREQ=DAILY;COUNT=6'])
+  const afterDays = between('2026-10-25T23:00:00Z', '2026-10-26T00:00:00Z')
+  assertEquals(eventInRange(days, afterDays, 'Europe/Berlin'), false)
+  // The first night (22:00 to 03:00) gains an hour, six in all; the second keeps five and ends at
+  // 03:00 local (02:00Z) on 26 October, not six hours after it starts.
+  const nights = calendar([
+    'DTSTART;TZID=Europe/Berlin:20261024T220000',
+    'DTEND;TZID=Europe/Berlin:20261025T030000',
+    'RRULE:FREQ=DAILY;COUNT=2',
+  ])
+  const afterNights = between('2026-10-26T02:00:00Z', '2026-10-26T02:30:00Z')
+  assertEquals(eventInRange(nights, afterNights, 'Europe/Berlin'), false)
+})

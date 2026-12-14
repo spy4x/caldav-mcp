@@ -29,11 +29,33 @@ function lengthMs(text: string): number | undefined {
   return duration && !duration.negative ? durationMs(duration) : undefined
 }
 
-/** When one instance starts and how long it lasts; `ms` is unknown when its end cannot be read. */
+/**
+ * When one instance starts and how long it lasts; `ms` is unknown when its end cannot be read.
+ * `end` is its end on the wall clock, set when start and end are both dates or local times: a
+ * later instance then ends at the same wall-clock distance from its start, which is an hour more
+ * or less than `ms` when the clocks change in between.
+ */
 interface Span {
   value: IcalDateValue
   start: Date
   ms: number | undefined
+  end?: IcalDateValue
+}
+
+/** A day in milliseconds: more than the clocks of any zone ever change at once. */
+const DAY_MS = 24 * 60 * 60 * 1000
+
+/** A date value's wall-clock reading as milliseconds, as if it were UTC. */
+function wallMs(value: IcalDateValue): number {
+  return Date.parse(`${value.date}T${value.time ?? '00:00:00'}Z`)
+}
+
+/** `value` moved by `ms` on its wall clock, keeping its kind and zone. */
+function shiftWall(value: IcalDateValue, ms: number): IcalDateValue {
+  const iso = new Date(wallMs(value) + ms).toISOString()
+  const shifted = { ...value, date: iso.slice(0, 10) }
+  if (value.time !== undefined) shifted.time = iso.slice(11, 19)
+  return shifted
 }
 
 function spanOf(event: IcalComponent, zone: string): Span | undefined {
@@ -45,14 +67,17 @@ function spanOf(event: IcalComponent, zone: string): Span | undefined {
   if (dtend) {
     const endValue = readDate(dtend)
     const end = endValue && resolveInstant(endValue, { zone })
-    return { value, start, ms: end && end.getTime() - start.getTime() }
+    const ms = end && end.getTime() - start.getTime()
+    const wall = value.kind !== IcalDateKind.Utc && endValue?.kind !== IcalDateKind.Utc
+    return wall && ms !== undefined ? { value, start, ms, end: endValue! } : { value, start, ms }
   }
   const duration = getProperty(event, 'DURATION')
   if (duration) return { value, start, ms: lengthMs(duration.value) }
   // RFC 5545 §3.6.1: no end means one day for a date, the moment itself for a time.
   if (value.kind !== IcalDateKind.Date) return { value, start, ms: 0 }
   const end = dayEndInstant(value.date, zone)
-  return { value, start, ms: end && end.getTime() - start.getTime() }
+  if (!end) return { value, start, ms: undefined }
+  return { value, start, ms: end.getTime() - start.getTime(), end: shiftWall(value, DAY_MS) }
 }
 
 /** Whether an instance overlaps the range; one with an unknown end counts once it has started. */
@@ -106,18 +131,27 @@ export function eventInRange(root: IcalComponent, range: TimeRange, zone: string
   if (!rrule) return false
   const rule = parseRrule(rrule.value)
   if (!rule.success) return true
-  // The first instance starting after this point is the first that can still overlap the range.
-  let after = range.start ? new Date(range.start.getTime() - Math.max(span.ms, 1)) : span.start
-  // Each excluded instance is passed at most once, so this ends after `excluded.size + 1` steps.
-  for (let step = 0; step <= excluded.size; step++) {
+  // An instance can last up to a day longer than the first one when the clocks change in between
+  // (a whole day of 25 hours after a first one of 23), so the search starts that much earlier and
+  // checks each instance's own end.
+  let after = range.start ? new Date(range.start.getTime() - span.ms - DAY_MS) : span.start
+  // Instances come at most one a day, so the few that end before the range are passed quickly.
+  for (;;) {
     const next = nextOccurrence(rule.output, { start: span.value, after, timeZone: zone })
     if (!next.success) return true
     if (next.output === null) return false
     const at = resolveInstant(next.output, { zone })
     if (!at) return true
     if (range.end && at >= range.end) return false
-    if (!excluded.has(at.getTime())) return true
     after = at
+    if (excluded.has(at.getTime())) continue
+    const end = span.end ? endOf(span, next.output, zone) : new Date(at.getTime() + span.ms)
+    if (!end) return true
+    if (overlaps(at, end.getTime() - at.getTime(), range)) return true
   }
-  return true
+}
+
+/** When the instance of `span` that starts at the wall-clock `value` ends; dates read in `zone`. */
+function endOf(span: Span, value: IcalDateValue, zone: string): Date | undefined {
+  return resolveInstant(shiftWall(span.end!, wallMs(value) - wallMs(span.value)), { zone })
 }
