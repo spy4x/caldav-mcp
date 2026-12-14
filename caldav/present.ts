@@ -26,9 +26,15 @@ export const EVENT_STATUS_NAMES: Record<EventStatus, string> = {
   [EventStatus.Cancelled]: 'CANCELLED',
 }
 
-/** The calendar an object URL belongs to: its URL without the last segment. */
+/**
+ * The calendar an object URL belongs to: its URL without the last segment. A subscription event
+ * (`<subscription URL>#<UID>`) belongs to the subscription URL itself, slash or not.
+ */
 function parentOf(url: string): string {
-  return new URL('.', url).href
+  const u = new URL(url)
+  if (!u.hash) return new URL('.', u).href
+  u.hash = ''
+  return u.href
 }
 
 function triggerText(alarm: Alarm): string | undefined {

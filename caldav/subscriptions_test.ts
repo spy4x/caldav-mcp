@@ -79,6 +79,29 @@ Deno.test('get_event reads a subscription event by its #uid url', async () => {
   assertEquals(event.calendarUrl, url(HOLIDAYS))
 })
 
+Deno.test("get_event's calendarUrl of a subscription event opens that subscription in query_events", async () => {
+  const { engine } = withSubscription()
+  const event = unwrap(await engine.getEvent(BIRTHDAY_URL))
+  const found = unwrap(await engine.queryEvents({ calendarUrl: event.calendarUrl }))
+  assert(found.events.some((e) => e.summary === 'Ann turns older'))
+})
+
+Deno.test('a subscription whose url has no trailing slash keeps that url as calendarUrl', async () => {
+  const { engine, fake } = setup()
+  const path = `${HOME}holidays`
+  fake.calendars.set(path, { displayName: 'Holidays', components: [], feed: HOLIDAYS_FEED })
+  const event = unwrap(await engine.getEvent(`${url(path)}#${encodeURIComponent(BIRTHDAY_UID)}`))
+  assertEquals(event.calendarUrl, url(path))
+  const found = unwrap(await engine.queryEvents({ calendarUrl: event.calendarUrl }))
+  assert(found.events.some((e) => e.summary === 'Ann turns older'))
+})
+
+Deno.test("a normal event's calendarUrl is the calendar holding it", async () => {
+  const { engine } = withSubscription()
+  const event = unwrap(await engine.getEvent(url(MEETING_PATH)))
+  assertEquals(event.calendarUrl, url(EVENTS))
+})
+
 Deno.test('a #uid url on a normal calendar is refused, with nothing sent but the calendar list', async () => {
   const { engine, fake } = withSubscription()
   unwrap(await engine.listCalendars())
