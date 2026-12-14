@@ -68,7 +68,8 @@ is in the README, [Use it from claude.ai](../README.md#use-it-from-claudeai).
 With OAuth on:
 
 - `/.well-known/oauth-protected-resource/mcp` and `/.well-known/oauth-authorization-server`
-  describe the server; `/authorize` shows the consent page and `/token` hands out tokens.
+  describe the server; `/authorize` shows the consent page, `/token` hands out tokens, and
+  `/revoke` lets a client sign itself out by revoking its token.
 - A request to `/mcp` without a valid token gets `401` with
   `WWW-Authenticate: Bearer resource_metadata="<PUBLIC_URL>/.well-known/oauth-protected-resource/mcp"`.
 - Only clients whose `client_id` is on `claude.ai` can sign in: the Claude apps and Claude Code.

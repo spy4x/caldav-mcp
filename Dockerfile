@@ -10,7 +10,8 @@ FROM --platform=$BUILDPLATFORM ${BUILDER} AS builder
 WORKDIR /app
 COPY . .
 
-# Compile to a static binary for the image's platform. BuildKit and kaniko set TARGETARCH:
+# Compile to a single binary for the image's platform. It links glibc, so the runtime image is
+# distroless/cc. BuildKit and kaniko set TARGETARCH:
 # `docker build` gives the host's, `--platform` or kaniko's `--custom-platform` another.
 # The permissions are the narrow ones docs/self-hosting.md teaches, compiled into the binary.
 # --allow-net stays open: the CalDAV host is known only when the container runs. --allow-env lists

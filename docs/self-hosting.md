@@ -49,6 +49,10 @@ services:
     cpus: 0.1
     networks:
       - proxy
+
+networks:
+  proxy:
+    external: true
 ```
 
 The snippet publishes no port: your reverse proxy reaches the server over the `proxy` network and
