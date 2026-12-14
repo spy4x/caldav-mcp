@@ -376,7 +376,7 @@ export class QueryEngine {
         if (refused) return refused
       }
       if (status === TodoStatus.Completed && !wasCompleted) {
-        const done = completeTodo(root, { now })
+        const done = completeTodo(root, { now, timeZone: this.#zone })
         if (!done.success) return fail('Refused', done.error.message)
         completion = done.output.kind === CompleteTodoKind.Advanced ? 'advanced' : 'completed'
       }

@@ -509,3 +509,51 @@ Deno.test('an update is written to the URL that was checked, not to where a read
   const puts = fake.requests.filter((r) => r.method === 'PUT').map((r) => r.url)
   assertEquals(puts, [url(ZONED_PATH)])
 })
+
+// #110: a task that repeats from completion reads "the day it was completed" in the engine's zone.
+// 2026-10-09T20:00Z is already 2026-10-10 in Asia/Ho_Chi_Minh (UTC+7), so a weekly task moves to
+// 2026-10-17; read in UTC it would land on 2026-10-16.
+const LATE_EVENING_UTC = new Date('2026-10-09T20:00:00Z')
+
+/** A weekly VTODO that repeats from completion, with `due` as its DUE line or no DUE at all. */
+function repeatFromCompletion(due?: string): string {
+  return [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//test//EN',
+    'BEGIN:VTODO',
+    'DTSTAMP:20261001T080000Z',
+    'UID:repeat-from-completion',
+    'SUMMARY:Stretch',
+    'STATUS:NEEDS-ACTION',
+    ...(due ? [due] : []),
+    'RRULE:FREQ=WEEKLY',
+    'X-REPEAT-FROM:COMPLETION',
+    'END:VTODO',
+    'END:VCALENDAR',
+    '',
+  ].join('\r\n')
+}
+
+for (
+  const [shape, line, nextDue] of [
+    ['a date-only due date', 'DUE;VALUE=DATE:20261005', 'DUE;VALUE=DATE:20261017'],
+    ['a UTC due date', 'DUE:20261005T080000Z', 'DUE:20261017T080000Z'],
+    ['a floating due date', 'DUE:20261005T090000', 'DUE:20261017T090000'],
+    ['no due date', undefined, 'DUE;VALUE=DATE:20261017'],
+  ] as const
+) {
+  Deno.test(`#110 completing a task repeating from completion with ${shape} advances by the local day`, async () => {
+    const { engine, fake } = setup({ now: () => LATE_EVENING_UTC })
+    fake.objects.set(TASKS_ORG_PATH, { etag: TASKS_ORG_ETAG, data: repeatFromCompletion(line) })
+    const done = unwrap(
+      await engine.updateTodo(url(TASKS_ORG_PATH), TASKS_ORG_ETAG, {
+        status: TodoStatus.Completed,
+      }),
+    )
+    assertEquals(done.completion, 'advanced')
+    assertEquals(done.todo.status, 'NEEDS-ACTION')
+    const data = fake.objects.get(TASKS_ORG_PATH)!.data
+    assert(data.includes(`\r\n${nextDue}\r\n`), data)
+  })
+}
