@@ -5,6 +5,8 @@
 import { IcalDateKind, type IcalDateValue, resolveInstant } from '@spy4x/time/ical'
 import { addDays } from '@spy4x/time/tz'
 
+/** The last date iCalendar's four-digit years can write. */
+const LAST_DATE = '9999-12-31'
 const DATE_ONLY = /^(\d{4})-(\d{2})-(\d{2})$/
 const DATE_TIME =
   /^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?(?:\.\d+)?(Z|[+-]\d{2}:\d{2})?(?:\[([^\]\s]+)\])?$/
@@ -73,8 +75,10 @@ export function startInstant(value: IcalDateValue, zone: string): Date | undefin
 /**
  * The instant a whole day `date` (`YYYY-MM-DD`) ends in `zone`: the next date's midnight there.
  * Not 24 hours after it starts, since a day is 23 or 25 hours long when the clocks change.
+ * `undefined` for 9999-12-31, the last date iCalendar can write: its next date has no value.
  */
 export function dayEndInstant(date: string, zone: string): Date | undefined {
+  if (date >= LAST_DATE) return undefined
   return resolveInstant({ kind: IcalDateKind.Date, date: addDays(date, 1) }, { zone })
 }
 

@@ -206,7 +206,8 @@ export class CalendarAccess {
 
   /**
    * The calendars a query reads: the one at `calendarUrl`, those in `calendarUrls` that hold
-   * `component`, or every one holding it. An unlisted URL is refused, never skipped.
+   * `component`, or every one holding it. An unlisted URL is refused, never skipped, and so is a
+   * `calendarUrls` set where no calendar holds `component`.
    */
   async targets(
     query: { calendarUrl?: string; calendarUrls?: string[] },
@@ -247,12 +248,16 @@ export class CalendarAccess {
       picked = picked.filter((c) => wanted.some((target) => sameResource(c.url, target)))
     }
     // A subscription is an iCalendar feed of events, so task queries leave it out.
-    return ok(
-      picked.filter((c) =>
-        (c.components.length === 0 || c.components.includes(component)) &&
-        !(c.subscribed && component === 'VTODO')
-      ),
+    const holding = picked.filter((c) =>
+      (c.components.length === 0 || c.components.includes(component)) &&
+      !(c.subscribed && component === 'VTODO')
     )
+    // A set that names calendars but none that can hold `component` is refused, as one
+    // calendarUrl is, rather than answered with an empty list that reads as "nothing found".
+    if (calendarUrls && holding.length === 0) {
+      return fail('InvalidArgument', `none of calendarUrls can hold ${component}`)
+    }
+    return ok(holding)
   }
 
   /** Every event of a subscription, one object per UID, from the server's `?export`. */

@@ -64,3 +64,59 @@ Deno.test('every --allow-env list is written in the same order as the one in doc
     for (const list of await allowEnvLists(file)) assertEquals(list, reference, file)
   }
 })
+
+/** Each fenced `yaml` block of a Markdown file. */
+function yamlBlocks(markdown: string): string[] {
+  return [...markdown.matchAll(/^```yaml\r?\n([\s\S]*?)^```/gm)].map(([, body]) => body!)
+}
+
+/**
+ * The networks a Compose file's services join (`- name` under an indented `networks:`), and those
+ * its top-level `networks:` block declares (keys indented under it).
+ */
+function composeNetworks(yaml: string): { used: Set<string>; declared: Set<string> } {
+  const used = new Set<string>()
+  const declared = new Set<string>()
+  let section: 'used' | 'declared' | undefined
+  let indent = 0
+  for (const line of yaml.split(/\r?\n/)) {
+    if (!line.trim() || line.trim().startsWith('#')) continue
+    const depth = line.length - line.trimStart().length
+    if (section && depth <= indent) section = undefined
+    const text = line.trim()
+    if (text === 'networks:') {
+      section = depth === 0 ? 'declared' : 'used'
+      indent = depth
+    } else if (section === 'used') {
+      const name = /^-\s*([\w.-]+)/.exec(text)?.[1] ?? /^([\w.-]+):/.exec(text)?.[1]
+      if (name) used.add(name)
+    } else if (section === 'declared' && depth === indent + 2) {
+      const name = /^([\w.-]+):/.exec(text)?.[1]
+      if (name) declared.add(name)
+    }
+  }
+  return { used, declared }
+}
+
+Deno.test('compose.yml declares every network its services join', async () => {
+  // Guards the parser against the file the docs copy: compose.yml joins `proxy` and declares it.
+  const { used, declared } = composeNetworks(await Deno.readTextFile(new URL('compose.yml', ROOT)))
+  assert(used.has('proxy'), 'compose.yml: the caldav-mcp service no longer joins `proxy`')
+  for (const name of used) assert(declared.has(name), `compose.yml: network ${name} undeclared`)
+})
+
+Deno.test('the Compose snippet in docs/self-hosting.md declares every network it joins', async () => {
+  const blocks = yamlBlocks(await Deno.readTextFile(new URL('docs/self-hosting.md', ROOT)))
+  assert(blocks.length > 0, 'docs/self-hosting.md has no yaml block: update this test')
+  for (const block of blocks) {
+    const { used, declared } = composeNetworks(block)
+    for (const name of used) {
+      assert(
+        declared.has(name),
+        `docs/self-hosting.md: a service joins network ${name}, but the snippet has no top-level ` +
+          `\`networks:\` block declaring it. Add one, as compose.yml does, or \`docker compose ` +
+          `up\` fails.`,
+      )
+    }
+  }
+})

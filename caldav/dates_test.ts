@@ -57,3 +57,10 @@ Deno.test('a task due on an ordinary day passes at the next local midnight', () 
   const due = dueInstant({ kind: IcalDateKind.Date, date: '2026-10-12' }, 'Europe/Berlin')
   assertEquals(due?.toISOString(), '2026-10-12T22:00:00.000Z')
 })
+
+Deno.test('a date-only due date of 9999-12-31 has no end instant instead of throwing (#118)', () => {
+  assertEquals(
+    dueInstant({ kind: IcalDateKind.Date, date: '9999-12-31' }, 'Europe/Berlin'),
+    undefined,
+  )
+})

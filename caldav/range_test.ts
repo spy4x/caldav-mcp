@@ -159,3 +159,83 @@ Deno.test('a repeating instance that ends at the range start is out across a clo
   const afterNights = between('2026-10-26T02:00:00Z', '2026-10-26T02:30:00Z')
   assertEquals(eventInRange(nights, afterNights, 'Europe/Berlin'), false)
 })
+
+Deno.test('a repeating event with a leap second (23:59:60) is kept, not thrown on (#118)', () => {
+  const leap = calendar([
+    'DTSTART;TZID=Europe/Berlin:20261001T235960',
+    'DTEND;TZID=Europe/Berlin:20261002T010000',
+    'RRULE:FREQ=DAILY',
+  ])
+  assertEquals(eventInRange(leap, OCTOBER, 'Europe/Berlin'), true)
+})
+
+Deno.test('a repeating event whose DTEND is before its DTSTART still has its instances (#118)', () => {
+  // A year-long negative span must not push the search past the range: each instance counts as
+  // the moment it starts.
+  const backwards = ['DTSTART:20250901T090000Z', 'DTEND:20240901T090000Z', 'RRULE:FREQ=DAILY']
+  assertEquals(inOctober(backwards), true)
+})
+
+Deno.test('a whole-day event dated 9999-12-31 is kept, not thrown on (#118)', () => {
+  // Its end, 10000-01-01, cannot be written, so a range that starts during that day keeps it.
+  const lastDay: TimeRange = { start: new Date('9999-12-31T12:00:00Z') }
+  for (
+    const event of [['DTSTART;VALUE=DATE:99991231'], [
+      'DTSTART;VALUE=DATE:99991231',
+      'DURATION:P1D',
+    ]]
+  ) {
+    assertEquals(eventInRange(calendar(event), lastDay, ZONE), true)
+    assertEquals(inOctober(event), false)
+  }
+})
+
+Deno.test('a DURATION in days is calendar days across a clock change (#118)', () => {
+  const berlin = (...lines: string[]) => (range: TimeRange) =>
+    eventInRange(calendar(lines), range, 'Europe/Berlin')
+  // 24 October 12:00 CEST (10:00Z) plus one day is 25 October 12:00 CET (11:00Z), 25 hours later.
+  const zoned = berlin('DTSTART;TZID=Europe/Berlin:20261024T120000', 'DURATION:P1D')
+  assertEquals(zoned(between('2026-10-25T10:30:00Z', '2026-10-25T10:45:00Z')), true)
+  assertEquals(zoned(between('2026-10-25T11:00:00Z', '2026-10-25T11:15:00Z')), false)
+  // A floating time reads the same way in the zone.
+  const floating = berlin('DTSTART:20261024T120000', 'DURATION:P1D')
+  assertEquals(floating(between('2026-10-25T10:30:00Z', '2026-10-25T10:45:00Z')), true)
+  // A week, too: 18 October 12:00 CEST plus one week is 25 October 12:00 CET.
+  const week = berlin('DTSTART;TZID=Europe/Berlin:20261018T120000', 'DURATION:P1W')
+  assertEquals(week(between('2026-10-25T10:30:00Z', '2026-10-25T10:45:00Z')), true)
+  // A date lasts until the next local midnight: 25 October ends at 23:00Z.
+  const date = berlin('DTSTART;VALUE=DATE:20261025', 'DURATION:P1D')
+  assertEquals(date(between('2026-10-25T22:30:00Z', '2026-10-25T22:45:00Z')), true)
+  // Days on the wall clock, then the hours exactly: 25 October 12:00 CET (11:00Z) plus an hour.
+  const mixed = berlin('DTSTART;TZID=Europe/Berlin:20261024T120000', 'DURATION:P1DT1H')
+  assertEquals(mixed(between('2026-10-25T11:30:00Z', '2026-10-25T11:45:00Z')), true)
+  assertEquals(mixed(between('2026-10-25T12:00:00Z', '2026-10-25T12:15:00Z')), false)
+  // A later instance of a series crosses the change, though the first one does not.
+  const weekly = berlin(
+    'DTSTART;TZID=Europe/Berlin:20261017T120000',
+    'DURATION:P1D',
+    'RRULE:FREQ=WEEKLY',
+  )
+  assertEquals(weekly(between('2026-10-25T10:30:00Z', '2026-10-25T10:45:00Z')), true)
+  // Its hours stay exact on that later instance: 25 October 12:00 CET (11:00Z) plus an hour.
+  const weeklyMixed = berlin(
+    'DTSTART;TZID=Europe/Berlin:20261017T120000',
+    'DURATION:P1DT1H',
+    'RRULE:FREQ=WEEKLY',
+  )
+  assertEquals(weeklyMixed(between('2026-10-25T11:30:00Z', '2026-10-25T11:45:00Z')), true)
+  assertEquals(weeklyMixed(between('2026-10-25T12:00:00Z', '2026-10-25T12:15:00Z')), false)
+})
+
+Deno.test('a DURATION in hours, or from a UTC start, stays exact across a clock change', () => {
+  const inBerlin = (lines: string[], range: TimeRange) =>
+    eventInRange(calendar(lines), range, 'Europe/Berlin')
+  const late = between('2026-10-25T10:30:00Z', '2026-10-25T10:45:00Z')
+  // PT24H from 24 October 12:00 CEST (10:00Z) ends at 10:00Z on the 25th.
+  assertEquals(
+    inBerlin(['DTSTART;TZID=Europe/Berlin:20261024T120000', 'DURATION:PT24H'], late),
+    false,
+  )
+  // P1D from a UTC start is 24 hours: UTC has no clock change.
+  assertEquals(inBerlin(['DTSTART:20261024T100000Z', 'DURATION:P1D'], late), false)
+})

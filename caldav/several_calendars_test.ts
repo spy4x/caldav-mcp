@@ -74,3 +74,28 @@ Deno.test('calendarUrl with calendarUrls, or an empty calendarUrls, is refused',
     assertEquals(result.error.code, 'InvalidArgument')
   }
 })
+
+Deno.test('a calendarUrls entry that is not a URL is refused, naming it (#118)', async () => {
+  const { engine } = setup()
+  const result = await engine.queryTodos({ calendarUrls: [url(TASKS), 'not a url'] })
+  assertEquals(result.success, false)
+  if (result.success) return
+  assertEquals(result.error.code, 'InvalidArgument')
+  assert(result.error.message.includes('not a url'))
+})
+
+Deno.test('a calendarUrls set where no calendar can hold the component is refused (#118)', async () => {
+  const { fake, engine } = setup()
+  addSubscription(fake)
+  // A subscription holds events only; a task calendar holds tasks only. Like one calendarUrl.
+  for (
+    const result of [
+      await engine.queryTodos({ calendarUrls: [url(HOLIDAYS)] }),
+      await engine.queryEvents({ calendarUrls: [url(TASKS)] }),
+    ]
+  ) {
+    assertEquals(result.success, false)
+    if (result.success) continue
+    assertEquals(result.error.code, 'InvalidArgument')
+  }
+})
