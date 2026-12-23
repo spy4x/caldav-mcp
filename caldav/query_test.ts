@@ -557,3 +557,43 @@ for (
     assert(data.includes(`\r\n${nextDue}\r\n`), data)
   })
 }
+
+Deno.test('a mixed REPORT skips unrelated events and tasks without an unreadable warning', async () => {
+  const { fake, engine } = setup()
+  fake.calendars.set(TASKS, {
+    displayName: 'Mixed',
+    components: ['VTODO', 'VEVENT'],
+    ignoreComponentFilter: true,
+  })
+  const query = { calendarUrl: url(TASKS) }
+  const before = unwrap(await engine.queryTodos(query))
+  fake.objects.set(`${TASKS}meeting.ics`, { etag: MEETING_ETAG, data: MEETING })
+  const tasks = unwrap(await engine.queryTodos(query))
+  assertEquals(tasks.todos, before.todos)
+  assertEquals(tasks.unreadable, undefined)
+  const events = unwrap(await engine.queryEvents(query))
+  assertEquals(events.events.map((event) => event.url), [url(`${TASKS}meeting.ics`)])
+  assertEquals(events.unreadable, undefined)
+})
+
+Deno.test('a mixed REPORT still warns about damaged objects and unreadable requested components', async () => {
+  const { fake, engine } = setup()
+  fake.calendars.set(TASKS, {
+    displayName: 'Mixed',
+    components: ['VTODO', 'VEVENT'],
+    ignoreComponentFilter: true,
+  })
+  const override = 'BEGIN:VTODO\r\nUID:task\r\nRECURRENCE-ID:20261009T100000Z\r\nEND:VTODO\r\n'
+  fake.objects.set(`${TASKS}meeting.ics`, { etag: MEETING_ETAG, data: MEETING })
+  const damaged = [
+    MEETING.replace('UID:team-sync', 'UID:'),
+    'BEGIN:VCALENDAR\r\nBEGIN:VEVENT',
+    'BEGIN:VCALENDAR\r\nEND:VCALENDAR\r\n',
+    MEETING.replace('END:VCALENDAR', override + 'END:VCALENDAR'),
+  ]
+  for (const [i, data] of damaged.entries()) {
+    fake.objects.set(`${TASKS}bad-${i}.ics`, { etag: '"bad"', data })
+  }
+  const tasks = unwrap(await engine.queryTodos({ calendarUrl: url(TASKS) }))
+  assertEquals(tasks.unreadable, 4)
+})
