@@ -16,6 +16,8 @@ export interface FakeObject {
 }
 
 export interface FakeCalendar {
+  /** A server can return both tasks and events despite a REPORT component filter. */
+  ignoreComponentFilter?: boolean
   displayName: string
   components: string[]
   /**
@@ -152,7 +154,7 @@ export function createFakeCalDav(
         const entries: string[] = []
         for (const [objectPath, o] of fake.objects) {
           if (parentPath(objectPath) !== path) continue
-          if (!o.data.includes(`BEGIN:${wanted}`)) continue
+          if (!calendar.ignoreComponentFilter && !o.data.includes(`BEGIN:${wanted}`)) continue
           if (openOnly && /^COMPLETED[:;]/m.test(o.data)) continue
           entries.push(ok(
             objectPath,

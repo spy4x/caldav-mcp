@@ -9,7 +9,8 @@ import type {
   CalDavSubscriptionEvent,
 } from '@spy4x/caldav'
 import { sameResource } from '@spy4x/caldav/url'
-import { type IcalComponent, parseIcal } from '@spy4x/time/ical'
+import { getProperty, type IcalComponent, parseIcal } from '@spy4x/time/ical'
+import { findMaster } from '@spy4x/time/ical-tasks'
 import { eventInRange } from './range.ts'
 import { caldavFail, fail, ok } from './result.ts'
 import type { EngineResult } from './types.ts'
@@ -302,6 +303,21 @@ export class CalendarAccess {
         const parsed = parseIcal(object.data)
         const item = parsed.success ? read(parsed.output) : undefined
         if (item === undefined) {
+          // Some REPORTs include the other kind. Never hide a failed read of the requested
+          // component, even if the same object also contains a readable event or task.
+          if (parsed.success && parsed.output.name.toUpperCase() === 'VCALENDAR') {
+            const other = component === 'VTODO' ? 'VEVENT' : 'VTODO'
+            const master = findMaster(parsed.output, other)
+            const uid = master && getProperty(master, 'UID')?.value.trim()
+            if (
+              uid &&
+              parsed.output.components.every((part) =>
+                part.name.toUpperCase() === 'VTIMEZONE' ||
+                (part.name.toUpperCase() === other &&
+                  getProperty(part, 'UID')?.value.trim() === uid)
+              )
+            ) continue
+          }
           out.unreadable++
           continue
         }
