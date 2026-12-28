@@ -84,14 +84,22 @@ Deno.test('query_todos gives the server href and the etag with plain quotes', as
   assertEquals(task.etag, TASKS_ORG_ETAG)
 })
 
-Deno.test('an update with the etag from query_todos succeeds and is conditional', async () => {
+Deno.test('an imported task uses its .json href and etag for a conditional update', async () => {
   const { engine, fake } = setup()
+  // Nextcloud can serve a VTODO imported from Outlook under a .json resource name.
+  const path = `${TASKS}outlook%20import.json`
+  fake.objects.delete(TASKS_ORG_PATH)
+  fake.objects.set(path, { etag: TASKS_ORG_ETAG, data: TASKS_ORG })
+
   const listed = unwrap(await engine.queryTodos({}))
-  const task = listed.todos.find((t) => t.url === url(TASKS_ORG_PATH))!
+  const task = listed.todos.find((t) => t.url === url(path))
+  assertExists(task)
   const updated = unwrap(await engine.updateTodo(task.url, task.etag!, { priority: 2 }))
-  const put = fake.requests.find((r) => r.method === 'PUT')!
-  assertEquals(put.headers['if-match'], TASKS_ORG_ETAG)
-  assertEquals(updated.etag, fake.objects.get(TASKS_ORG_PATH)!.etag)
+  const puts = fake.requests.filter((r) => r.method === 'PUT')
+  assertEquals(puts.map((r) => r.url), [url(path)])
+  assertEquals(puts[0]!.headers['if-match'], TASKS_ORG_ETAG)
+  assertEquals(updated.etag, fake.objects.get(path)!.etag)
+  assertEquals(unwrap(await engine.getTodo(task.url)).priority, 2)
 })
 
 Deno.test('get_todo returns the URL it was given, not one built from the UID', async () => {
