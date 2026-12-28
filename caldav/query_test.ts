@@ -557,3 +557,28 @@ for (
     assert(data.includes(`\r\n${nextDue}\r\n`), data)
   })
 }
+
+Deno.test('queryTodos sorts by instant before limiting and keeps ties in server order', async () => {
+  const { fake, engine } = setup({ zone: 'Asia/Ho_Chi_Minh' })
+  fake.objects.clear()
+  const add = (id: string, due?: string) => {
+    const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'BEGIN:VTODO', `UID:${id}`]
+    if (due) lines.push(due)
+    lines.push('END:VTODO', 'END:VCALENDAR', '')
+    fake.objects.set(`${TASKS}${id}.ics`, { etag: '"1"', data: lines.join('\r\n') })
+  }
+  add('undated')
+  add('day', 'DUE;VALUE=DATE:20261012')
+  add('unknown', 'DUE;TZID=Unknown/Zone:20261010T000000')
+  add('utc', 'DUE:20261011T170000Z') // Midnight on the 12th in the owner zone.
+  add('earlier', 'DUE:20261011T235959')
+  const order = ['earlier', 'day', 'utc', 'undated', 'unknown'].map((id) =>
+    url(`${TASKS}${id}.ics`)
+  )
+  const all = unwrap(await engine.queryTodos({}))
+  assertEquals(all.todos.map((t) => t.url), order)
+  const limited = unwrap(await engine.queryTodos({ limit: 2, detail: true }))
+  assertEquals(limited.total, order.length)
+  assert(limited.truncated)
+  assertEquals(limited.todos.map((t) => t.url), order.slice(0, 2))
+})

@@ -228,12 +228,15 @@ export class QueryEngine {
       if (isOpen(item) && due && due < now) overdue++
     }
 
-    const sortKey = (todo: Todo) =>
-      (todo.due && startInstant(todo.due, this.#zone)?.getTime()) ??
-        Number.POSITIVE_INFINITY
-    matching.sort((a, b) => sortKey(a.item) - sortKey(b.item))
+    // Resolve wall-clock dates once per match, outside the sort comparator.
+    const ordered = matching.map((entry) => ({
+      ...entry,
+      dueTime: (entry.item.due && startInstant(entry.item.due, this.#zone)?.getTime()) ??
+        Number.POSITIVE_INFINITY,
+    }))
+    ordered.sort((a, b) => a.dueTime - b.dueTime)
     const limit = clampLimit(query.limit)
-    const todos = matching.slice(0, limit).map(({ item, object, calendar }) =>
+    const todos = ordered.slice(0, limit).map(({ item, object, calendar }) =>
       query.detail ? todoDetail(item, object.url, object.etag) : todoSummary(item, object, calendar)
     )
     return ok(compact({
