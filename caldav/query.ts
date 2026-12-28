@@ -4,7 +4,9 @@
 // with the caller's etag, so a change made elsewhere is never overwritten. Which URLs a call may
 // reach is in access.ts; the JSON the model reads is shaped in present.ts.
 
-import type { CalDavClient } from '@spy4x/caldav'
+import { type CalDavClient, CalDavErrorCode } from '@spy4x/caldav'
+import { childUrl, sameResource } from '@spy4x/caldav/url'
+import { sha256Hex } from '@spy4x/platform/tokens'
 import { uuidV7 } from '@spy4x/platform/universal/uuid'
 import {
   getProperty,
@@ -86,6 +88,23 @@ function oneSequenceStep(root: IcalComponent, before: number | undefined): void 
 
 /** What an item URL holds: a task or an event. */
 export type ItemKind = 'VTODO' | 'VEVENT'
+
+// A retry rebuilds the task at a different time. Compare the parsed lines (including the UID
+// and each alarm), ignoring folding, property order and the timestamps newTodo generates.
+function createContent(root: IcalComponent): string | undefined {
+  const [todo] = root.components
+  if (root.name !== 'VCALENDAR' || root.components.length !== 1 || todo?.name !== 'VTODO') return
+  const created = getProperty(todo, 'CREATED')?.value
+  const lines = (item: IcalComponent) =>
+    item.properties.map(({ name, params, value }) => {
+      const generated = item === todo && value === created &&
+        ['DTSTAMP', 'CREATED', 'LAST-MODIFIED', 'COMPLETED'].includes(name)
+      return JSON.stringify([name, params, generated ? null : value])
+    }).sort()
+  const alarms = todo.components
+  if (alarms.some((alarm) => alarm.name !== 'VALARM' || alarm.components.length)) return
+  return JSON.stringify([lines(todo), alarms.map((alarm) => JSON.stringify(lines(alarm))).sort()])
+}
 
 /** The refusal of a write without an etag, naming the tool that returns one. */
 function etagRequired<T>(kind: ItemKind): EngineResult<T> {
@@ -317,10 +336,15 @@ export class QueryEngine {
     calendarUrl: string,
     change: TodoChange,
     uid?: string,
+    operationId?: string,
   ): Promise<EngineResult<WriteResult & { uid: string }>> {
     const calendar = await this.#access.knownCalendar(calendarUrl, 'VTODO')
     if (!calendar.success) return calendar
-    const id = uid ?? this.#uid()
+    const key = operationId === undefined
+      ? undefined
+      : await sha256Hex(JSON.stringify([calendar.output.url, operationId]))
+    const id = uid ?? key ?? this.#uid()
+    const name = key === undefined ? undefined : `${key}.ics`
     const fields = this.#todoPatch(change, undefined)
     if (change.status !== undefined) fields.status = change.status
     const refused = startNotAfterDue<WriteResult & { uid: string }>(
@@ -334,7 +358,19 @@ export class QueryEngine {
     const created = await this.#client.createObject(
       calendar.output.url,
       serializeIcal(made.output),
+      { name },
     )
+    if (!created.success && name && created.error.code === CalDavErrorCode.AlreadyExists) {
+      const url = childUrl(calendar.output.url, name).href
+      const read = await this.#access.read(url, 'write')
+      if (!read.success) return read
+      const { object, root } = read.output
+      const stored = createContent(root)
+      if (!stored || !sameResource(url, object.url) || stored !== createContent(made.output)) {
+        return fail('Conflict', 'this operationId already names a different or edited task')
+      }
+      return ok({ url: object.url, etag: object.etag, uid: id })
+    }
     if (!created.success) return caldavFail(created)
     const etag = await this.#etagAfterWrite(created.output.url, created.output.etag)
     return ok({ url: created.output.url, etag, uid: id })

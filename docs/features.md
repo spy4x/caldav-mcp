@@ -82,6 +82,12 @@ cancelled tasks too, and `limit` (up to 200) for more.
 
 ## Safe edits
 
+If you may need to retry `create_todo`, pass a unique `operationId` on the first call. After a
+lost response, repeat the same call with the same ID in the same calendar. If the task is still
+there and matches, you get its URL, UID and current etag. Different contents return `Conflict`
+and the stored task stays untouched. A deleted or moved task can be created again. Without
+`operationId`, each call still chooses a fresh URL, even if you pass a `uid`.
+
 - **Only what you change is written.** `update_todo` and `update_event` change the fields you
   pass and keep every other line: reminders, repeat rules, guests, time zones and the lines
   other apps add.

@@ -89,6 +89,90 @@ Deno.test('null clears a field through update_todo', async () => {
   assertEquals((result.body['todo'] as Record<string, unknown>)['due'], undefined)
 })
 
+Deno.test('create_todo recovers a lost PUT response without creating or replacing a task', async () => {
+  let now = new Date('2026-10-09T10:00:00Z')
+  const { call, fake } = server('all', { now: () => now, uid: undefined })
+  const before = fake.objects.size
+  const fetch = fake.fetch
+  fake.fetch = async (input, init) => {
+    const response = await fetch(input, init)
+    if (response.status === 201) {
+      fake.fetch = fetch
+      throw new TypeError('lost the response after storing the task')
+    }
+    return response
+  }
+  const args = {
+    calendarUrl: url(TASKS),
+    operationId: '../a/b?x=1#frag',
+    summary: 'Buy milk',
+    due: '2026-11-01',
+    alarms: [{ before: 'PT10M' }],
+  }
+  const first = await call('create_todo', args)
+  assertEquals(first.body['code'], 'Network')
+  assertEquals(fake.objects.size, before + 1)
+  const put = fake.requests.find((r) => r.method === 'PUT')!
+  const path = new URL(put.url).pathname
+  assertEquals(path.slice(0, path.lastIndexOf('/') + 1), TASKS)
+  assertMatch(path.slice(TASKS.length), /^[a-z0-9-]+\.ics$/)
+  const stored = fake.objects.get(path)!
+  const uid = (await call('get_todo', { url: put.url })).body['uid']
+  now = new Date('2026-10-10T10:00:00Z')
+  const retry = await call('create_todo', args)
+  assertEquals(retry.body, { url: put.url, uid, etag: stored.etag })
+  assertEquals(fake.objects.size, before + 1)
+  assertEquals(
+    fake.requests.filter((r) => r.method === 'PUT').map((r) => [
+      r.url,
+      r.headers['if-none-match'],
+    ]),
+    [[put.url, '*'], [put.url, '*']],
+  )
+  for (const change of [{ uid: 'another' }, { due: '2026-11-02' }, { alarms: [] }]) {
+    const conflict = await call('create_todo', { ...args, ...change })
+    assertEquals(conflict.body['code'], 'Conflict')
+  }
+  const edited = { data: stored.data.replace('Buy milk', 'Buy tea'), etag: '"changed"' }
+  fake.objects.set(path, edited)
+  const conflict = await call('create_todo', args)
+  assertEquals(conflict.body['code'], 'Conflict')
+  assertEquals(fake.objects.get(path), edited)
+  assertEquals(fake.objects.size, before + 1)
+})
+
+Deno.test('create_todo retries keep an explicit UID and return the current etag', async () => {
+  let now = new Date('2026-10-09T10:00:00Z')
+  const { call, fake } = server('all', { now: () => now })
+  const args = {
+    calendarUrl: url(TASKS),
+    summary: 'Done',
+    status: 'COMPLETED',
+    uid: 'custom-uid',
+    operationId: 'one',
+  }
+  const first = await call('create_todo', args)
+  assertEquals(first.body['uid'], args.uid)
+  const path = new URL(first.body['url'] as string).pathname
+  const stored = fake.objects.get(path)!
+  // A server can return the same task with its properties in a different order.
+  stored.data = stored.data.replace('UID:custom-uid\r\n', '')
+    .replace('END:VTODO', 'UID:custom-uid\r\nEND:VTODO')
+  stored.etag = '"new"'
+  now = new Date('2026-10-10T10:00:00Z')
+  const retry = await call('create_todo', args)
+  assertEquals(retry.body, { ...first.body, etag: stored.etag })
+})
+
+Deno.test('create_todo refuses an invalid operationId before writing', async () => {
+  const { call, fake } = server()
+  for (const operationId of ['', null, 42]) {
+    const result = await call('create_todo', { calendarUrl: url(TASKS), summary: 'x', operationId })
+    assert(result.isError)
+  }
+  assertEquals(fake.requests.filter((r) => r.method === 'PUT'), [])
+})
+
 Deno.test('a date-only due date set through create_todo stays date-only', async () => {
   const { call, fake } = server()
   const created = await call('create_todo', {

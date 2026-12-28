@@ -235,7 +235,17 @@ export function registerTodoTools(mcp: ToolRegistry, engine: QueryEngine): void 
         type: 'object',
         properties: {
           calendarUrl: { type: 'string', description: 'Calendar URL from list_calendars' },
-          uid: { type: 'string', description: 'UID to give the task; default: a new UUID' },
+          uid: {
+            type: 'string',
+            description: 'Task UID. Defaults to a new UUID or derives from operationId.',
+          },
+          operationId: {
+            type: 'string',
+            minLength: 1,
+            description:
+              'Use a unique ID per task. Retry with the same ID and arguments after a lost ' +
+              'response. A different or edited task returns Conflict.',
+          },
           ...todoFields(false),
         },
         required: ['calendarUrl', 'summary'],
@@ -245,7 +255,12 @@ export function registerTodoTools(mcp: ToolRegistry, engine: QueryEngine): void 
       const calendarUrl = requiredString(args, 'calendarUrl')
       requiredString(args, 'summary')
       return reply(
-        await engine.createTodo(calendarUrl, readChange(args), optionalString(args, 'uid')),
+        await engine.createTodo(
+          calendarUrl,
+          readChange(args),
+          optionalString(args, 'uid'),
+          args.operationId === undefined ? undefined : requiredString(args, 'operationId'),
+        ),
       )
     },
   )
