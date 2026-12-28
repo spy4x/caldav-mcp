@@ -50,6 +50,8 @@ USER 65532:65532
 # Inside a container the server must listen on all interfaces; the port is published by Docker.
 ENV HOST=0.0.0.0
 EXPOSE 3000
+# The MCP Registry lists this image only when the label matches the name in server.json.
+LABEL io.modelcontextprotocol.server.name="io.github.spy4x/caldav-mcp"
 # With OAuth on, grants and tokens live in /data/oauth.kv (OAUTH_KV_PATH): mount a writable volume.
 VOLUME /data
 

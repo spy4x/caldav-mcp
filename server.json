@@ -1,0 +1,49 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.spy4x/caldav-mcp",
+  "title": "CalDAV calendars and tasks",
+  "description": "Let your AI assistant read and manage calendars and tasks on your own CalDAV server.",
+  "version": "3.1.0",
+  "repository": {
+    "url": "https://github.com/spy4x/caldav-mcp",
+    "source": "github"
+  },
+  "packages": [
+    {
+      "registryType": "oci",
+      "identifier": "docker.io/antonshubin/caldav-mcp:3.1.0",
+      "runtimeHint": "docker",
+      "transport": { "type": "stdio" },
+      "runtimeArguments": [
+        {
+          "type": "named",
+          "name": "--entrypoint",
+          "value": "caldav-mcp",
+          "description": "Serve on stdin and stdout; the image starts in HTTP mode by default"
+        }
+      ],
+      "environmentVariables": [
+        {
+          "name": "CALDAV_URL",
+          "description": "Address of your CalDAV server",
+          "isRequired": true
+        },
+        {
+          "name": "CALDAV_USERNAME",
+          "description": "Your user name on that server",
+          "isRequired": true
+        },
+        {
+          "name": "CALDAV_PASSWORD",
+          "description": "Your password or app password on that server",
+          "isRequired": true,
+          "isSecret": true
+        },
+        {
+          "name": "CALDAV_MCP_TIME_ZONE",
+          "description": "Your IANA time zone, such as Europe/Berlin. A container runs in UTC without it"
+        }
+      ]
+    }
+  ]
+}

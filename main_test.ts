@@ -368,6 +368,17 @@ Deno.test('VERSION matches the version in deno.jsonc', async () => {
   assertEquals(VERSION, match?.[1])
 })
 
+Deno.test('server.json names this release and the image label', async () => {
+  const read = (path: string) => Deno.readTextFile(new URL(path, import.meta.url))
+  const server = JSON.parse(await read('./server.json'))
+  assertEquals(server.version, VERSION)
+  assertEquals(server.packages[0].identifier, `docker.io/antonshubin/caldav-mcp:${VERSION}`)
+  const label = (await read('./Dockerfile')).match(
+    /^LABEL io\.modelcontextprotocol\.server\.name="(.+)"$/m,
+  )
+  assertEquals(label?.[1], server.name)
+})
+
 // ── Streamable HTTP ──
 
 const INITIALIZE = {
