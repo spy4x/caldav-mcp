@@ -451,8 +451,10 @@ Deno.test('opening consent pages is limited per client, tighter than other reque
   assertEquals(ping.status, 200)
 })
 
-/** Sign in through consent and the token endpoint; returns the access token. */
-async function signIn(handler: Handler): Promise<string> {
+/** Sign in through consent and the token endpoint. */
+async function signInTokens(
+  handler: Handler,
+): Promise<{ access_token: string; refresh_token: string }> {
   const { verifier, challenge } = await pkce()
   const { consentId } = await openConsent(handler, challenge)
   const approved = await handler(form('/authorize', {
@@ -472,8 +474,67 @@ async function signIn(handler: Handler): Promise<string> {
     resource: RESOURCE,
   }))
   assertEquals(res.status, 200)
-  return (await res.json()).access_token
+  return await res.json()
 }
+
+async function signIn(handler: Handler): Promise<string> {
+  return (await signInTokens(handler)).access_token
+}
+
+function refresh(handler: Handler, token: string) {
+  assert(typeof token === 'string' && token.length > 0)
+  return handler(form('/token', {
+    grant_type: 'refresh_token',
+    refresh_token: token,
+    client_id: CLIENT_ID,
+    resource: RESOURCE,
+  }))
+}
+
+async function pingStatus(handler: Handler, token: string) {
+  assert(typeof token === 'string' && token.length > 0)
+  const res = await handler(rpc(PING, { Authorization: `Bearer ${token}` }))
+  await res.body?.cancel()
+  return res.status
+}
+
+async function assertInvalidGrant(res: Response) {
+  assertEquals(res.status, 400)
+  assertEquals((await res.json()).error, 'invalid_grant')
+}
+
+Deno.test('each refresh returns a usable access token and rotates the refresh token', async () => {
+  using ctx = await setup()
+  let tokens = await signInTokens(ctx.handler)
+  for (let i = 0; i < 2; i++) {
+    const res = await refresh(ctx.handler, tokens.refresh_token)
+    assertEquals(res.status, 200)
+    const next = await res.json()
+    assert(typeof next.refresh_token === 'string' && next.refresh_token.length > 0)
+    assert(next.refresh_token !== tokens.refresh_token)
+    assert(next.access_token !== tokens.access_token)
+    assertEquals(await pingStatus(ctx.handler, next.access_token), 200)
+    tokens = next
+  }
+})
+
+Deno.test('replaying a spent refresh token revokes only its grant', async () => {
+  using ctx = await setup()
+  const saved = await signInTokens(ctx.handler)
+  const other = await signInTokens(ctx.handler)
+  const first = await refresh(ctx.handler, saved.refresh_token)
+  assertEquals(first.status, 200)
+  const next = await first.json()
+  assertEquals(await pingStatus(ctx.handler, next.access_token), 200)
+  await assertInvalidGrant(await refresh(ctx.handler, saved.refresh_token))
+  assertEquals(await pingStatus(ctx.handler, saved.access_token), 401)
+  assertEquals(await pingStatus(ctx.handler, next.access_token), 401)
+  await assertInvalidGrant(await refresh(ctx.handler, next.refresh_token))
+  assertEquals(await pingStatus(ctx.handler, other.access_token), 200)
+  const rotated = await refresh(ctx.handler, other.refresh_token)
+  assertEquals(rotated.status, 200)
+  assertEquals(await pingStatus(ctx.handler, (await rotated.json()).access_token), 200)
+})
 
 Deno.test('with OAuth on, ten requests without a token do not lock out a valid token from the same address', async () => {
   using ctx = await setup()
